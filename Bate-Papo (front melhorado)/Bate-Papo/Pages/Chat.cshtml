@@ -1,0 +1,483 @@
+﻿@page
+@model Bate_Papo.Pages.ChatModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+
+@{
+    ViewData["Title"] = "Chat";
+}
+
+<div class="d-flex align-items-center justify-content-center min-vh-100"
+     style="width: 100%; height: 100vh; margin: 0; padding: 0;">
+    <div class="container" style="max-width: 800px; padding: 20px;">
+        <h1 class="text-center text-white mb-4">Chat em Tempo Real</h1>
+
+        <div id="chatWindow"
+             style="border: 1px solid #ffffff33; height: 500px; overflow-y: scroll;
+                    padding: 15px; background-color: rgba(255, 255, 255, 0.1);
+                    border-radius: 10px;"></div>
+        <div id="typingIndicator" style="padding: 10px; color: #ffffffcc;"></div>
+
+        <div id="replyPreview" style="display: none; background-color: #f0f2f5; padding: 10px; margin-bottom: 10px; border-radius: 10px; border-left: 4px solid #007bff; color: #333; font-size: 0.9em;">
+            <p id="replyContent" style="margin: 0;"></p>
+            <button id="cancelReply" style="background: none; border: none; color: #333; cursor: pointer; float: right;">X</button>
+        </div>
+
+        <!-- Formulário de mensagem -->
+        <form id="messageForm" class="mt-2">
+            <div class="input-group">
+                <input type="text" id="messageInput" class="form-control"
+                       placeholder="Digite sua mensagem..."
+                       style="border-radius: 20px 0 0 20px;" />
+                <button type="submit" class="btn btn-light"
+                        style="border-radius: 0 20px 20px 0;">
+                    Enviar
+                </button>
+            </div>
+        </form>
+
+        <!-- Formulário de mídia -->
+        <form id="mediaForm" enctype="multipart/form-data" class="mt-2">
+            @Html.AntiForgeryToken()
+            <div class="input-group">
+                <input type="file" id="mediaInput" name="file"
+                       accept="image/*,video/*" class="form-control"
+                       style="border-radius: 20px 0 0 20px;" />
+                <button type="submit" class="btn btn-light"
+                        style="border-radius: 0 20px 20px 0;">
+                    Enviar Mídia
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="imageModal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.9);">
+    <span id="closeModal" style="position: absolute; top: 15px; right: 35px; color: #f1f1f1; font-size: 40px; font-weight: bold; cursor: pointer;">&times;</span>
+    <img id="expandedImage" style="display: block; max-width: 80%; max-height: 80%; margin: auto; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+</div>
+
+<style>
+    html, body {
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+    }
+
+    body {
+        background: linear-gradient(135deg, #4e73df, #1cc88a);
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .user-name {
+        font-weight: bold;
+    }
+
+    .message {
+        margin-bottom: 10px;
+        padding: 10px;
+        border-radius: 15px;
+        max-width: 70%;
+        word-wrap: break-word;
+        position: relative;
+    }
+
+    .message-time {
+        color: #6c757d;
+        font-size: 0.85em;
+        margin-right: 5px;
+    }
+
+    .sent {
+        background-color: #007bff;
+        color: white;
+        margin-left: auto;
+        text-align: right;
+    }
+
+    .received {
+        background-color: #ffffff33;
+        color: #333;
+        text-align: left;
+    }
+
+    .quote-block {
+        background-color: #f0f2f5;
+        border-left: 4px solid #007bff;
+        padding: 8px;
+        margin-bottom: 8px;
+        border-radius: 5px;
+        font-size: 0.9em;
+        color: #333;
+    }
+
+    #chatWindow {
+        color: white;
+    }
+
+    #typingIndicator {
+        color: #ffffffcc;
+    }
+
+    .btn-light {
+        background-color: #ffffff;
+        color: #4e73df;
+        font-weight: 600;
+        transition: background-color 0.3s ease, color 0.3s ease;
+        border: none;
+    }
+
+        .btn-light:hover {
+            background-color: #e0e6ff;
+            color: #1cc88a;
+        }
+
+    .input-group .form-control {
+        border: 1px solid #ffffff33;
+        background-color: rgba(255, 255, 255, 0.1);
+        color: white;
+    }
+
+        .input-group .form-control::placeholder {
+            color: #ffffff99;
+        }
+
+        .input-group .form-control:focus {
+            border-color: #ffffff;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+
+    .chat-image {
+        cursor: pointer;
+        max-width: 100%;
+        height: auto;
+    }
+
+    .chat-video {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .chat-link {
+        color: #ff0000;
+        text-decoration: underline;
+    }
+
+    @@ssmedia (max-width: 576px) {
+        .message
+
+    {
+        max-width: 90%;
+    }
+
+    .chat-image, .chat-video {
+        width: 100%;
+    }
+
+    }
+
+    .reply-context {
+        background-color: #e9ecef;
+        border-left: 4px solid #007bff;
+        padding: 8px;
+        margin-bottom: 8px;
+        border-radius: 5px;
+        font-size: 0.9em;
+        color: #333;
+        display: block;
+        max-width: 90%;
+        margin: 5px 0;
+    }
+</style>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@latest/dist/browser/signalr.js"></script>
+    <script>
+        // Função para decodificar entidades HTML
+        function decodeHtml(html) {
+            const txt = document.createElement("textarea");
+            txt.innerHTML = html;
+            return txt.value;
+        }
+
+        // Função para transformar URLs em links clicáveis
+        function linkify(text) {
+            const urlRegex = /(https?:\/\/[^\s]+)/g;
+            return text.replace(urlRegex, (url) => `<a class="chat-link" href="${url}" target="_blank">${url}</a>`);
+        }
+
+        // Inicia a conexão com o SignalR Hub
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub")
+            .configureLogging(signalR.LogLevel.Information)
+            .build();
+
+        let unreadCount = 0;
+        let originalTitle = document.title;
+        let selectedMessage = null;
+
+        // Detecta mudança de visibilidade da aba
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                unreadCount = 0;
+                document.title = originalTitle;
+            }
+        });
+
+        // Recebe mensagens do servidor
+        connection.on("ReceiveMessage", (user, message, color, timestamp) => {
+            console.log("Mensagem recebida:", { user, message, color, timestamp });
+            user = decodeHtml(user);
+            message = decodeHtml(message);
+            const msgDiv = document.createElement("div");
+            msgDiv.className = `message ${user === "@Html.Raw(Model.UserName)" ? "sent" : "received"}`;
+            msgDiv.dataset.timestamp = timestamp;
+
+            const timeSpan = document.createElement("span");
+            timeSpan.className = "message-time";
+            timeSpan.textContent = `[${timestamp}] `;
+
+            const userSpan = document.createElement("span");
+            userSpan.className = "user-name";
+            userSpan.style.color = color;
+            userSpan.textContent = `${user}: `;
+
+            const messageSpan = document.createElement("span");
+            if (message.startsWith("Resposta a ")) {
+                const [replyContext, newMessage] = message.split("\n", 2);
+                const replyDiv = document.createElement("div");
+                replyDiv.className = "reply-context";
+                replyDiv.textContent = replyContext.replace("Resposta a ", "").replace(`[${timestamp}] ${user}: `, "");
+                msgDiv.appendChild(replyDiv);
+                messageSpan.innerHTML = newMessage ? linkify(newMessage.trim()) : "";
+            } else {
+                messageSpan.innerHTML = linkify(message);
+            }
+
+            msgDiv.appendChild(timeSpan);
+            msgDiv.appendChild(userSpan);
+            msgDiv.appendChild(messageSpan);
+
+            msgDiv.addEventListener("dblclick", () => {
+                selectedMessage = { user, message: message.includes("\n") ? message.split("\n")[1] || message : message, timestamp };
+                const replyPreview = document.getElementById("replyPreview");
+                const replyContent = document.getElementById("replyContent");
+                replyContent.textContent = `[${timestamp}] ${user}: ${message.includes("\n") ? message.split("\n")[1] || message : message}`;
+                replyPreview.style.display = "block";
+                document.getElementById("messageInput").focus();
+            });
+
+            document.getElementById("chatWindow").appendChild(msgDiv);
+            document.getElementById("chatWindow").scrollTop = document.getElementById("chatWindow").scrollHeight;
+
+            if (document.hidden) {
+                unreadCount++;
+                document.title = `(${unreadCount}) ${originalTitle}`;
+            }
+        });
+
+        // Recebe mídias do servidor
+        connection.on("ReceiveMedia", (user, mediaUrl, color, timestamp) => {
+            console.log("Mídia recebida:", { user, mediaUrl, color, timestamp });
+            user = decodeHtml(user);
+            const mediaDiv = document.createElement("div");
+            mediaDiv.className = `message ${user === "@Html.Raw(Model.UserName)" ? "sent" : "received"}`;
+            mediaDiv.dataset.timestamp = timestamp;
+
+            const timeSpan = document.createElement("span");
+            timeSpan.className = "message-time";
+            timeSpan.textContent = `[${timestamp}] `;
+
+            const userSpan = document.createElement("span");
+            userSpan.className = "user-name";
+            userSpan.style.color = color;
+            let mediaType = mediaUrl.endsWith('.gif') ? "GIF" : (mediaUrl.endsWith('.mp4') || mediaUrl.endsWith('.webm')) ? "Vídeo" : "Imagem";
+            userSpan.textContent = `${user}: ${mediaType} `;
+
+            if (mediaUrl.endsWith('.mp4') || mediaUrl.endsWith('.webm')) {
+                const video = document.createElement("video");
+                video.src = mediaUrl;
+                video.controls = true;
+                video.className = "chat-video";
+                video.style.maxWidth = "100%";
+                video.style.height = "auto";
+                mediaDiv.appendChild(video);
+            } else {
+                const img = document.createElement("img");
+                img.src = mediaUrl;
+                img.className = "chat-image";
+                img.style.maxWidth = "100%";
+                img.style.height = "auto";
+                img.onclick = () => {
+                    const modal = document.getElementById("imageModal");
+                    const expandedImage = document.getElementById("expandedImage");
+                    expandedImage.src = mediaUrl;
+                    modal.style.display = "block";
+                };
+                mediaDiv.appendChild(img);
+            }
+
+            mediaDiv.addEventListener("dblclick", () => {
+                selectedMessage = { user, message: mediaType, timestamp };
+                const replyPreview = document.getElementById("replyPreview");
+                const replyContent = document.getElementById("replyContent");
+                replyContent.textContent = `[${timestamp}] ${user}: ${mediaType}`;
+                replyPreview.style.display = "block";
+                document.getElementById("messageInput").focus();
+            });
+
+            document.getElementById("chatWindow").appendChild(mediaDiv);
+            document.getElementById("chatWindow").scrollTop = document.getElementById("chatWindow").scrollHeight;
+
+            if (document.hidden) {
+                unreadCount++;
+                document.title = `(${unreadCount}) ${originalTitle}`;
+            }
+        });
+
+        // Fecha o modal de imagem
+        document.getElementById("closeModal").onclick = () => {
+            document.getElementById("imageModal").style.display = "none";
+        };
+
+        document.getElementById("imageModal").onclick = (event) => {
+            if (event.target !== document.getElementById("expandedImage")) {
+                document.getElementById("imageModal").style.display = "none";
+            }
+        };
+
+        connection.on("ReceiveTyping", (user, color) => {
+            console.log("Usuário digitando:", user);
+            const typingDiv = document.getElementById("typingIndicator");
+            typingDiv.innerHTML = `<span style="color: ${color}; font-weight: bold;">${user}</span>: Está digitando...`;
+        });
+
+        connection.on("ReceiveStopTyping", (user) => {
+            console.log("Usuário parou de digitar:", user);
+            const typingDiv = document.getElementById("typingIndicator");
+            typingDiv.innerHTML = "";
+        });
+
+        connection.start().catch(err => {
+            console.error("Erro ao conectar ao SignalR:", err);
+        });
+
+        let typingTimer;
+        const typingTimeout = 2000;
+
+        document.getElementById("messageForm").addEventListener("submit", event => {
+            event.preventDefault();
+            console.log("Formulário de mensagem enviado");
+            const user = "@Html.Raw(Model.UserName)";
+            const message = document.getElementById("messageInput").value.trim();
+            if (message) {
+                if (selectedMessage) {
+                    const replyMessage = `Resposta a [${selectedMessage.timestamp}] ${selectedMessage.user}: ${selectedMessage.message}\n${message}`;
+                    connection.invoke("SendMessage", user, replyMessage).catch(err => console.error("Erro ao enviar mensagem:", err));
+                    cancelReply();
+                } else {
+                    connection.invoke("SendMessage", user, message).catch(err => console.error("Erro ao enviar mensagem:", err));
+                }
+                document.getElementById("messageInput").value = "";
+                connection.invoke("NotifyStopTyping", user);
+            }
+        });
+
+        document.getElementById("messageInput").addEventListener("input", () => {
+            const user = "@Html.Raw(Model.UserName)";
+            connection.invoke("NotifyTyping", user).catch(err => console.error("Erro ao notificar digitação:", err));
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                connection.invoke("NotifyStopTyping", user).catch(err => console.error("Erro ao notificar parada:", err));
+            }, typingTimeout);
+        });
+
+        async function compressImage(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement("canvas");
+                        const maxWidth = 800;
+                        const scale = Math.min(maxWidth / img.width, 1);
+                        canvas.width = img.width * scale;
+                        canvas.height = img.height * scale;
+                        const ctx = canvas.getContext("2d");
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        canvas.toBlob((blob) => {
+                            resolve(new File([blob], file.name, { type: file.type, lastModified: Date.now() }));
+                        }, file.type, 0.7);
+                    };
+                    img.onerror = reject;
+                    img.src = event.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        const mediaForm = document.getElementById("mediaForm");
+        if (mediaForm) {
+            mediaForm.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                console.log("Formulário de mídia enviado");
+                const user = "@Html.Raw(Model.UserName)";
+                const formData = new FormData(mediaForm);
+                const fileInput = document.getElementById("mediaInput");
+                if (!fileInput.files.length) {
+                    console.error("Nenhum arquivo selecionado");
+                    alert("Nenhum arquivo selecionado.");
+                    return;
+                }
+                const uploadButton = mediaForm.querySelector("button[type='submit']");
+                uploadButton.disabled = true;
+                const statusDiv = document.createElement("div");
+                statusDiv.textContent = "Enviando mídia...";
+                mediaForm.appendChild(statusDiv);
+
+                try {
+                    console.log("Enviando requisição Fetch...");
+                    const response = await fetch('/Chat?handler=Upload', {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin'
+                    });
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        const errorMessage = errorData.message || await response.text() || "Erro desconhecido";
+                        throw new Error(`HTTP error! Status: ${response.status} - ${errorMessage}`);
+                    }
+                    const result = await response.json();
+                    console.log("Resposta do servidor:", result);
+                    if (result.success) {
+                        console.log("Enviando mídia via SignalR:", result.mediaUrl);
+                        await connection.invoke("SendMedia", user, result.mediaUrl).catch(err => console.error("Erro ao enviar mídia:", err));
+                        fileInput.value = "";
+                        statusDiv.textContent = "Mídia enviada com sucesso!";
+                    } else {
+                        throw new Error(result.message || "Erro desconhecido no upload.");
+                    }
+                } catch (err) {
+                    console.error("Erro no fetch:", err);
+                    statusDiv.textContent = `Erro: ${err.message}`;
+                    alert(`Erro ao enviar mídia: ${err.message}`);
+                } finally {
+                    uploadButton.disabled = false;
+                    setTimeout(() => statusDiv.remove(), 5000);
+                }
+            });
+        } else {
+            console.error("Formulário mediaForm não encontrado!");
+        }
+
+        document.getElementById("cancelReply").onclick = () => {
+            cancelReply();
+        };
+
+        function cancelReply() {
+            selectedMessage = null;
+            document.getElementById("replyPreview").style.display = "none";
+        }
+    </script>
+}

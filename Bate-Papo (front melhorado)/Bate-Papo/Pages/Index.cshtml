@@ -1,0 +1,53 @@
+﻿@page
+@model Bate_Papo.Pages.IndexModel
+@{
+    ViewData["Title"] = "Bem-vindo ao Chat";
+}
+
+<div class="d-flex align-items-center justify-content-center min-vh-100" style="width: 100%; height: 100vh; margin: 0; padding: 0;">
+    <div class="card shadow-lg border-0 rounded-4" style="max-width: 500px; width: 100%;">
+        <div class="card-body p-5 text-center" style="background: linear-gradient(135deg, #4e73df, #1cc88a); color: white;">
+            <h1 class="display-4 mb-4">Bem-vindo ao Bate-Papo!</h1>
+            <p class="lead mb-4">Conecte-se com amigos em tempo real!</p>
+            <a href="/Chat" class="btn btn-light btn-lg px-5 py-3 mb-3 fw-bold" style="border-radius: 30px;">
+                Entrar no Chat
+            </a>
+            <p class="mb-0">Ou cole este link no navegador:</p>
+            <p class="fw-bold" style="word-break: break-all;">@Model.ChatUrl</p>
+        </div>
+    </div> 
+</div> 
+<style>
+    html, body {
+        height: 100vh; /* Garante que html e body ocupem toda a altura da viewport */
+        margin: 0;
+        padding: 0;
+        overflow: hidden; /* Evita barras de rolagem desnecessárias */
+    }
+
+    body {
+        background: linear-gradient(135deg, #4e73df, #1cc88a); /* Gradiente igual ao card */
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-light {
+        background-color: #ffffff;
+        color: #4e73df;
+        font-weight: 600;
+        transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .btn-light:hover {
+        background-color: #e0e6ff;
+        color: #1cc88a;
+    }
+</style>
